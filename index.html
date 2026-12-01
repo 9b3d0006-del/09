@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🍰 甜點幸運大轉盤</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #fff0f5 0%, #ffe4e1 50%, #fff8dc 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #5a3e36;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      margin-bottom: 8px;
+      text-shadow: 2px 2px 0px #fff;
+      color: #d65a7a;
+    }
+
+    p.subtitle {
+      font-size: 1rem;
+      margin-bottom: 24px;
+      color: #8c665c;
+    }
+
+    .game-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 36px;
+      align-items: center;
+      justify-content: center;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    /* 轉盤外框與指針 */
+    .wheel-wrapper {
+      position: relative;
+      width: 380px;
+      height: 380px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 36px solid #e63946;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.25));
+      z-index: 10;
+    }
+
+    canvas#wheel {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 10px 25px rgba(214, 90, 122, 0.3), inset 0 0 0 8px #ffffff;
+      background: #fff;
+    }
+
+    .spin-btn {
+      position: absolute;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff758f, #d65a7a);
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: bold;
+      border: 4px solid #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      z-index: 5;
+      transition: transform 0.15s, background 0.2s;
+    }
+
+    .spin-btn:hover:not(:disabled) {
+      transform: scale(1.08);
+      background: radial-gradient(circle, #ff8fa3, #e05277);
+    }
+
+    .spin-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* 右側控制面板 */
+    .control-panel {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+      width: 310px;
+    }
+
+    .control-panel h2 {
+      font-size: 1.15rem;
+      margin-bottom: 12px;
+      color: #d65a7a;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 2px solid #f4acb7;
+      border-radius: 8px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .input-group input:focus {
+      border-color: #d65a7a;
+    }
+
+    .input-group button {
+      padding: 8px 14px;
+      background: #d65a7a;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .input-group button:hover {
+      background: #b84462;
+    }
+
+    .dessert-list {
+      list-style: none;
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dessert-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff5f7;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #e63946;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    /* 中獎結果彈窗 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .modal {
+      background: #fff;
+      padding: 32px 40px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+      border: 4px solid #ffb3c1;
+      max-width: 90%;
+    }
+
+    .modal h3 {
+      font-size: 1.2rem;
+      color: #8c665c;
+      margin-bottom: 10px;
+    }
+
+    .modal .result-text {
+      font-size: 2.2rem;
+      font-weight: bold;
+      color: #d65a7a;
+      margin: 16px 0 24px;
+    }
+
+    .modal button {
+      padding: 10px 28px;
+      background: #d65a7a;
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .modal button:hover {
+      background: #b84462;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🍰 今天吃什麼甜點？</h1>
+  <p class="subtitle">點擊中央「開始」按鈕，交給命運決定你的下午茶！</p>
+
+  <div class="game-container">
+    <!-- 轉盤區 -->
+    <div class="wheel-wrapper">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="520" height="520"></canvas>
+      <button class="spin-btn" id="spinBtn">開始</button>
+    </div>
+
+    <!-- 自訂清單區 -->
+    <div class="control-panel">
+      <h2>🧁 轉盤甜點清單 (共 <span id="itemCount">12</span> 項)</h2>
+      <div class="input-group">
+        <input type="text" id="newDessertInput" placeholder="輸入甜點名稱（如：肉桂捲）" maxlength="12" />
+        <button id="addBtn">新增</button>
+      </div>
+      <ul class="dessert-list" id="dessertList"></ul>
+    </div>
+  </div>
+
+  <!-- 結果彈窗 -->
+  <div class="modal-overlay" id="resultModal">
+    <div class="modal">
+      <h3>🎉 恭喜抽中今日甜點！</h3>
+      <div class="result-text" id="winnerText">🍓 草莓蛋糕</div>
+      <button id="closeModalBtn">太棒了，開吃！</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const dessertListEl = document.getElementById("dessertList");
+    const itemCountEl = document.getElementById("itemCount");
+    const newDessertInput = document.getElementById("newDessertInput");
+    const addBtn = document.getElementById("addBtn");
+    const resultModal = document.getElementById("resultModal");
+    const winnerText = document.getElementById("winnerText");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    // 預設甜點清單（已加入貝果、可麗露、巴斯克、杜拜巧克力）
+    let desserts = [
+      "🍓 草莓蛋糕",
+      "🍵 抹茶千層",
+      "🍮 焦糖布丁",
+      "🥐 可頌麵包",
+      "🍫 布朗尼",
+      "🧁 杯子蛋糕",
+      "🍩 甜甜圈",
+      "🍨 冰淇淋聖代",
+      "🥯 貝果",
+      "🔔 可麗露",
+      "🧀 巴斯克",
+      "🍫 杜拜巧克力"
+    ];
+
+    // 馬卡龍色系配色
+    const colors = [
+      "#FFADAD", "#FFD6A5", "#FDFFB6", "#CAFFBF",
+      "#9BF6FF", "#A0C4FF", "#BDB2FF", "#FFC6FF",
+      "#FF9AA2", "#FFDAC1", "#E2F0CB", "#B5EAD7"
+    ];
+
+    let currentAngle = 0;
+    let isSpinning = false;
+
+    // 簡易音效產生器 (Web Audio API)
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTickSound() {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.05);
+    }
+
+    function playWinSound() {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.1);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime + idx * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.1 + 0.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + idx * 0.1);
+        osc.stop(audioCtx.currentTime + idx * 0.1 + 0.3);
+      });
+    }
+
+    // 繪製轉盤
+    function drawWheel() {
+      const numItems = desserts.length;
+      const arcSize = (2 * Math.PI) / numItems;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const radius = canvas.width / 2 - 10;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 依據選項數量動態微調字體大小，避免超過10項時重疊
+      const fontSize = numItems > 10 ? 18 : 21;
+
+      for (let i = 0; i < numItems; i++) {
+        const angle = currentAngle + i * arcSize;
+
+        // 畫扇形
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+        ctx.closePath();
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // 畫文字
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(angle + arcSize / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#4a3531";
+        ctx.font = `bold ${fontSize}px 'Microsoft JhengHei', sans-serif`;
+        ctx.fillText(desserts[i], radius - 22, 6);
+        ctx.restore();
+      }
+    }
+
+    // 更新右側清單 UI
+    function renderList() {
+      dessertListEl.innerHTML = "";
+      itemCountEl.textContent = desserts.length;
+      desserts.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span>${item}</span>
+          <button class="delete-btn" title="刪除" onclick="removeDessert(${index})">✕</button>
+        `;
+        dessertListEl.appendChild(li);
+      });
+      drawWheel();
+    }
+
+    // 新增甜點
+    function addDessert() {
+      const val = newDessertInput.value.trim();
+      if (!val) return;
+      if (desserts.length >= 16) {
+        alert("轉盤最多放 16 種甜點喔！");
+        return;
+      }
+      desserts.push(val);
+      newDessertInput.value = "";
+      renderList();
+    }
+
+    // 刪除甜點
+    window.removeDessert = function(index) {
+      if (isSpinning) return;
+      if (desserts.length <= 2) {
+        alert("轉盤至少需要保留 2 個選項！");
+        return;
+      }
+      desserts.splice(index, 1);
+      renderList();
+    };
+
+    // 旋轉動畫邏輯
+    spinBtn.addEventListener("click", () => {
+      if (isSpinning) return;
+      isSpinning = true;
+      spinBtn.disabled = true;
+
+      const spinDuration = 4000;
+      const extraSpins = (5 + Math.random() * 4) * 2 * Math.PI;
+      const startAngle = currentAngle;
+      const targetAngle = startAngle + extraSpins;
+      const startTime = performance.now();
+      let lastSector = -1;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / spinDuration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        currentAngle = startAngle + (targetAngle - startAngle) * easeOut;
+
+        drawWheel();
+
+        const numItems = desserts.length;
+        const arcSize = (2 * Math.PI) / numItems;
+        const pointerAngle = (1.5 * Math.PI - (currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        const currentSector = Math.floor(pointerAngle / arcSize);
+        if (currentSector !== lastSector) {
+          playTickSound();
+          lastSector = currentSector;
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          spinBtn.disabled = false;
+          playWinSound();
+          winnerText.textContent = desserts[currentSector];
+          resultModal.classList.add("show");
+        }
+      }
+
+      requestAnimationFrame(animate);
+    });
+
+    addBtn.addEventListener("click", addDessert);
+    newDessertInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") addDessert();
+    });
+
+    closeModalBtn.addEventListener("click", () => {
+      resultModal.classList.remove("show");
+    });
+
+    // 初始化
+    renderList();
+  </script>
+</body>
+</html>
